@@ -1,0 +1,15 @@
+build/
+node_modules/
+toolchain/
+signing/
+.DS_Store
+.gradle/
+local.properties
+
+# Local keys, settings and backups
+*.p12
+*.jks
+*.keystore
+.env
+.env.*
+Stash-backup*.json
