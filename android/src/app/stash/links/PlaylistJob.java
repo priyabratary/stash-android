@@ -29,7 +29,9 @@ public final class PlaylistJob extends JobService {
         String id=p.getString("playlist","");
         if(id.isEmpty())return;
         schedule(c);
-        if(Math.abs(System.currentTimeMillis()-p.getLong("attempt",0))>=120000L)sync(c,id,null);
+        // Each visit can follow a new Save in YouTube, including short round-trips.
+        // sync() coalesces overlapping requests. No polling while the app is open.
+        sync(c,id,null);
     }
     static synchronized String status(Context c){
         SharedPreferences p=Inbox.store(c);
@@ -53,7 +55,7 @@ public final class PlaylistJob extends JobService {
         SharedPreferences p=Inbox.store(c);
         busy=true;
         int request=++epoch;
-        p.edit().putLong("attempt",System.currentTimeMillis()).remove("error").apply();
+        p.edit().remove("error").apply();
         signal(p);
         worker.execute(()->{
             String error="";

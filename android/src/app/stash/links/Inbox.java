@@ -19,11 +19,15 @@ final class Inbox {
         return p.edit().putString("pending",arr.toString()).putLong(SIGNAL,p.getLong(SIGNAL,0)+1);
     }
     static synchronized String capture(Context c,String url)throws JSONException {
+        return capture(c,url,"");
+    }
+    static synchronized String capture(Context c,String url,String hint)throws JSONException {
         SharedPreferences p=store(c);
         JSONArray arr=queue(p);
         for(int i=0;i<arr.length();i++)if(url.equals(arr.getJSONObject(i).optString("url")))return "Already saved to Stash";
         if(arr.length()>=MAX_QUEUE)return "Open Stash to finish importing";
-        arr.put(new JSONObject().put("id",UUID.randomUUID().toString()).put("url",url).put("time",System.currentTimeMillis()));
+        arr.put(new JSONObject().put("id",UUID.randomUUID().toString()).put("url",url)
+            .put("hint",hint).put("time",System.currentTimeMillis()));
         return saveQueue(p,arr).commit()?"Saved to Stash":"Couldn’t save. Check available space.";
     }
     static synchronized String peek(Context context) {

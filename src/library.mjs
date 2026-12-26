@@ -1,3 +1,4 @@
+import {videoInfo,cleanCategories} from './video.mjs'
 export const baseFolders = [
   { id: 'music', name: 'Music', color: 0 },
   { id: 'web', name: 'Websites', color: 1 },
@@ -75,10 +76,11 @@ export function extract(text, subject='') {
 const music = 'music.youtube.com music.apple.com itunes.apple.com soundcloud.com spotify.com spotify.link spoti.fi bandcamp.com deezer.com tidal.com music.amazon.com audiomack.com anghami.com jiosaavn.com saavn.com gaana.com wynk.in shazam.com mixcloud.com boomy.com song.link beatport.com last.fm pandora.com genius.com qobuz.com'
 const ai = 'chatgpt.com chat.com openai.com chat.openai.com bard.google.com gemini.google.com deepmind.google ai.google.dev aistudio.google.com notebooklm.google.com labs.google anthropic.com claude.com huggingface.co perplexity.ai perplexity.com midjourney.com copilot.microsoft.com grok.com deepseek.com poe.com replicate.com cursor.com ollama.com runwayml.com elevenlabs.io mistral.ai stability.ai v0.dev v0.app lovable.dev bolt.new sora.com suno.com together.xyz openrouter.ai'
 const effects = 'lottiefiles.com lottie.host motionarray.com videohive.net rive.app gsap.com motion.dev mixkit.co motionbro.net aescripts.com reactbits.dev animista.net hover.dev spline.design spline.tools codrops.com tympanus.net framer.university ui.aceternity.com magicui.design motion-primitives.com shaders.com shadertoy.com'
-export function classify(url, title='', author='') {
+export function classify(url, title='', author='', info=null) {
   if (!url) return 'web'
   const u = new URL(url), h=hostOf(url)
-  if (is(h,music)) return 'music'
+  const video=info || (yt(h)&&videoId(url)?videoInfo({url,title,author}):null)
+  if (video?.kind==='music' || (!video&&is(h,music))) return 'music'
   if (is(h,effects)) return 'fx'
   if (is(h,ai) || h.endsWith('.ai')) return 'ai'
   let path=''
@@ -89,6 +91,7 @@ export function classify(url, title='', author='') {
   const words = (title+' '+author+' '+path).toLowerCase().replace(/[-_+/|.]+/g,' ')
   if (/\b(after effects?|vfx|sfx|motion (graphics?|design)|gsap|transitions?|shader[s]?|effects?|animation[s]?|lottie|keyframes?|parallax|framer motion|presets?|hover interactions?)\b/.test(words)) return 'fx'
   if (/\b(ai|llm[s]?|chat ?gpt|gpt\d?|claude|gemini|artificial intelligence|machine learning|deep learning|openai|prompt engineering|midjourney|stable diffusion|neural networks?|deepseek)\b/.test(words)) return 'ai'
+  if (video) return 'web'
   if (/\b(music|songs?|official (music |lyric )?(video|audio)|m\s?v|lyrics?|lyrical|ft|feat|featuring|remix|mix|lofi|lo fi|soundtrack|acoustic|tunes?|dj|albums?|playlists?|concert|live performance|beats|vevo|dance mix|cover|audio|track|mp3|wav|flac|melody|piano|guitar|rap|band|beats|singer|bollywood hits|कवर|गाना|संगीत)\b|[♪♫🎵🎶]|vevo\b|\s+topic$/u.test(words.trimEnd())) return 'music'
   if (yt(h) && (videoId(url)||u.searchParams.has('list')) && !title && !/\b(tutorial|how to|explained|review|podcast|news|course|vlog|gaming|interview|trailer|guide|lecture|learn)\b/.test(words)) return 'music'
   return 'web'
@@ -107,7 +110,10 @@ export function nameFor(url) {
   return site
 }
 export function display(link){return link.title||link.fetched||link.hint||nameFor(link.url)}
-export function folderId(link){return link.manual||classify(link.url,link.title||link.fetched||link.hint,link.author)}
+export function folderId(link,info){
+  return link.manual||classify(link.url,link.title||link.fetched||link.hint,link.author,
+    (typeof info==='object'&&info)|| (videoId(link.url)?videoInfo(link):null))
+}
 export function readBackup(raw) {
   const data=JSON.parse(raw)
   const fail = () => {throw new Error('Invalid Stash backup')}
@@ -123,6 +129,8 @@ export function readBackup(raw) {
     if(!l || typeof l.id!=='string' || typeof l.url!=='string' || !/^[a-z0-9]{4,40}$/.test(l.id)||unique.has(l.id)||extract(l.url)?.url!==l.url||!Number.isFinite(l.time)||l.manual&&!ids.has(l.manual)) fail()
     unique.add(l.id)
     const out={id:l.id,url:l.url,time:l.time,star:!!l.star,manual:l.manual||''}
+    const categories=videoId(l.url)&&cleanCategories(l.categories)
+    if(categories)out.categories=categories
     for(const field of ['title','hint','author','fetched']) out[field]=typeof l[field]==='string'?l[field].slice(0,200):''
     return out
   })
@@ -143,19 +151,29 @@ export function playlistId(text) {
 export function mergeInbox(data, pending) {
   const addresses=new Set(data.links.map(l=>key(l.url)))
   const videos=new Set(data.links.map(l=>videoId(l.url)).filter(Boolean))
+  const metadata=new Map()
   const added=[]
   for (const incoming of pending) {
     const url=extract(incoming.url)?.url
     if(!url)continue
     const comparison=key(url), video=videoId(url)
+    if(incoming.video&&incoming.video===video&&incoming.title)metadata.set(video,incoming)
     if(addresses.has(comparison)||incoming.video&&videos.has(video))continue
     addresses.add(comparison)
     if(video)videos.add(video)
     added.push({
-      id:uid(), time:incoming.time, url, manual:'', title:'', hint:'', star:false,
+      id:uid(), time:incoming.time, url, manual:'', title:'', hint:extract(incoming.url,incoming.hint)?.title||'', star:false,
       fetched:(incoming.title||'').trim().slice(0,180),
       author:(incoming.author||'').trim().slice(0,140)
     })
   }
-  return added.length?{...data,links:[...added,...data.links]}:data
+  // A playlist may fill in the title of an older offline save without duplicating it.
+  let changed=false
+  const previous=metadata.size?data.links.map(l=>{
+    const entry=metadata.get(videoId(l.url))
+    if(!entry||l.fetched||l.title)return l
+    changed=true
+    return {...l,fetched:entry.title.trim().slice(0,180),author:(entry.author||'').slice(0,140)}
+  }):data.links
+  return added.length||changed?{...data,links:[...added,...previous]}:data
 }

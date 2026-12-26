@@ -78,6 +78,8 @@ public final class MainActivity extends Activity {
     @Override public void onStart(){
         super.onStart();
         entering=true;
+        PlaylistJob.foreground(this);
+        eval("window.stashVisit && window.stashVisit()");
     }
     @Override public void onWindowFocusChanged(boolean focused){
         super.onWindowFocusChanged(focused);
@@ -94,7 +96,6 @@ public final class MainActivity extends Activity {
         super.onResume();
         resumed=true;
         Inbox.store(this).registerOnSharedPreferenceChangeListener(syncObserver);
-        PlaylistJob.foreground(this);
         refresh();
         view.post(this::checkLinkOnOpen);
     }

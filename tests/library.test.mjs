@@ -41,7 +41,7 @@ test('deduplicate YouTube shares and preserve intentional time offsets, fragment
 })
 test('title-aware classification, including offline YouTube fallback',()=>{
   for(const [url,title,expected] of [
-    [short,'','music'],[short,'Me at the zoo','web'],[short,'Learn ChatGPT','ai'],
+    [short,'','web'],[short,'Me at the zoo','web'],[short,'Learn ChatGPT','ai'],
     [video,'June Sun (Official Music Video)','music'],[video,'Motion graphics tutorial','fx'],
     ['https://music.youtube.com/','', 'music'],['https://open.spotify.com/track/abc','', 'music'],
     ['https://soundcloud.com/user','', 'music'],['https://chatgpt.com/','', 'ai'],
@@ -101,4 +101,60 @@ test('ordinary titles with dashes or emoji stay out of Music',()=>{
  assert.equal(classify(short,'Science – The Future of Space'),'web')
  assert.equal(classify(short,'The World 🍔'),'web')
  assert.equal(classify(short,'Night sky 🎵'),'music')
+})
+
+import {videoInfo,videoLabels,videoSearch,videoMatches} from '../src/video.mjs'
+test('a song can match both a language and a musical style',()=>{
+  for(const [title,language,style] of [
+    ['New Bengali Song | Official Audio','bn','other'],
+    ['Bangla Baul Gaan','bn','baul'],
+    ['Bengali Boul Song','bn','baul'],
+    ['নতুন বাউল গান','bn','baul'],
+    ['বাংলা লোকগীতি','bn','folk'],
+    ['Rabindra Sangeet','bn','rabindra'],
+    ['রবীন্দ্রসঙ্গীত','bn','rabindra'],
+    ['Hindi Songs | Official Music Video','hi','other'],
+    ['हिंदी गाना','hi','other'],
+    ['नया गीत','hi','other'],
+    ['Marathi गीत','other','other']
+  ]){
+    const l={url:short,fetched:title}
+    assert.deepEqual(videoInfo(l),{kind:'music',language,style},title)
+    assert.equal(folderId(l),'music',title)
+  }
+  const v=videoInfo({url:short,hint:'নতুন বাউল গান'})
+  assert.deepEqual(videoLabels(v),['Music','Bengali','Baul'])
+  assert.ok(['bn','baul','folk'].every(t=>videoMatches(v,t)))
+  assert.match(videoSearch(v),/boul/)
+  assert.equal(videoInfo({url:short,title:'সন্ধ্যা',author:'Music Studio'}).kind,'music')
+})
+test('tutorials take priority over musical and language clues',()=>{
+  for(const title of ['Hindi guitar lesson', 'How to mix a song', 'Baul tutorial in Bengali',
+    'বাউল গান শিখুন', 'বাংলা টিউটোরিয়াল', 'টিউটোরিয়াল', 'गिटार बजाना सीखें','वीडियो कैसे बनाएं','Music production for beginners']){
+    const l={url:short,title,author:'Example Music'}
+    assert.equal(videoInfo(l).kind,'tutorial',title)
+    assert.equal(videoInfo(l).style,'other',title)
+    assert.notEqual(folderId(l),'music',title)
+  }
+  assert.equal(videoInfo({title:'Bangla news',url:short}).kind,'other')
+  assert.equal(videoInfo({title:'Interview with a Baul singer',url:short}).kind,'other')
+  assert.equal(videoInfo({url:short}).kind,'other')
+  assert.equal(videoInfo({url:short,title:'A short film in Hindi'}).language,'hi')
+  assert.equal(videoInfo({url:short,title:'Happy days',author:'Artist - Topic'}).kind,'music')
+})
+test('playlist enrichment updates earlier saves while respecting user categories and folders',()=>{
+  const entry={url:video,video:'jNQXAC9IVRw',time:100,title:'Bengali Baul Song',author:'Studio'}
+  const old={...empty(),links:[{id:'saved123',url:short,time:7,manual:'fx',star:true}]}
+  const next=mergeInbox(old,[entry,entry])
+  assert.equal(next.links.length,1)
+  assert.equal(next.links[0].star,true)
+  assert.equal(next.links[0].time,7)
+  assert.equal(videoInfo(next.links[0]).style,'baul')
+  assert.equal(folderId(next.links[0]),'fx')
+  assert.equal(mergeInbox(next,[entry]),next)
+  next.links[0].categories={kind:'tutorial',language:'hi',style:'unknown',invalid:'bad'}
+  const restored=readBackup(JSON.stringify(next)).links[0]
+  assert.deepEqual(restored.categories,{kind:'tutorial',language:'hi'})
+  assert.deepEqual(videoInfo(restored),{kind:'tutorial',style:'other',language:'hi'})
+  assert.equal(folderId(restored),'fx')
 })

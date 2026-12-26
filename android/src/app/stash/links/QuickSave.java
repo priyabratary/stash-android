@@ -38,10 +38,23 @@ public class QuickSave extends Activity {
         if(!focused||handled||isFinishing())return;
         handled=true;
         boolean selected=this instanceof Selection;
+        boolean shared=this instanceof ShareTarget;
         String result=selected?"Select a web address first":"Copy a web address first";
         try {
             CharSequence text=null;
-            if(selected) {
+            String subject="";
+            if(shared){
+                Intent request=getIntent();
+                if(!Intent.ACTION_SEND.equals(request.getAction())
+                        ||(request.getFlags()&Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)!=0){finish();return;}
+                text=request.getCharSequenceExtra(Intent.EXTRA_TEXT);
+                if(text==null&&request.getClipData()!=null&&request.getClipData().getItemCount()>0)
+                    text=request.getClipData().getItemAt(0).getText();
+                if(text==null||text.length()>64000){status.setText("Share a link to save it");status.postDelayed(this::finish,1200);return;}
+                String title=request.getStringExtra(Intent.EXTRA_SUBJECT);
+                if(title==null)title=request.getStringExtra(Intent.EXTRA_TITLE);
+                if(title!=null)subject=title.substring(0,Math.min(180,title.length()));
+            }else if(selected) {
                 if(Intent.ACTION_PROCESS_TEXT.equals(getIntent().getAction()))
                     text=getIntent().getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
             } else {
@@ -54,7 +67,16 @@ public class QuickSave extends Activity {
                 }
             }
             String url=link(text);
-            if(url!=null)result=Inbox.capture(this,url);
+            if(shared&&!ShareLink.canSaveDirectly(url)){
+                // Send playlist setup and unrecognized text to the full interface.
+                Intent open=new Intent(this,MainActivity.class).setAction(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT,text.toString()).putExtra(Intent.EXTRA_SUBJECT,subject);
+                startActivity(open);
+                finish();
+                return;
+            }
+            if(shared&&subject.isEmpty())subject=ShareLink.title(text.toString(),url);
+            if(url!=null)result=Inbox.capture(this,url,subject);
         } catch(Exception ignored){result="Couldn’t save. Try Paste link in Stash.";}
         status.setText(result);
         status.announceForAccessibility(result);

@@ -216,3 +216,44 @@ label span{font-size:12px;font-weight:470;color:var(--muted);margin-left:4px}
 [data-theme=dark] .notice{color:var(--ink);background:var(--control);box-shadow:inset 0 0 0 1px var(--neutral-600),0 6px 22px #0006}
 [data-theme=dark] .notice button{color:var(--info)}
 @media(hover:hover){[data-theme=dark] .icon:hover,[data-theme=dark] .secondary:hover{background:var(--control)}}
+
+/* Saved YouTube videos and music filters */
+.video-library header{justify-content:flex-start;gap:12px}
+.video-library header .folder-name{margin:0;font-size:25px;letter-spacing:-1.05px}
+.video-library header .head-actions{margin-left:auto;flex:none}
+.playlist-action,.sync-error,.video-tags button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;font-size:14px;font-weight:660;letter-spacing:-.24px}
+.playlist-action{border-radius:14px;background:var(--soft);padding:0 13px;color:var(--blue)}
+.sync-error{margin-top:14px;color:var(--warning,#b71d35);text-align:left}
+.video-controls{margin:18px 0 0}
+.video-types{margin:0 auto 12px}
+.video-types button{gap:6px;flex:1}
+.video-types button:first-child{flex:.68}
+.video-types button:last-child{flex:1.23}
+.video-tags{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.video-tags button{border:1px solid var(--line);border-radius:14px;padding:0 13px;line-height:1.1}
+.video-tags button span{font-size:12px;color:var(--hint);font-weight:550}
+.video-tags button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--canvas)}
+.video-tags button[aria-pressed=true] span{color:inherit}
+.video-controls+.list{margin-top:15px}
+.video-meta{display:flex;align-items:center;flex-wrap:wrap;margin-top:5px;font-size:13px;font-weight:530;letter-spacing:-.12px;line-height:1.45;color:var(--hint);row-gap:2px}
+.video-meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.video-meta span+span:before{content:"·";margin:0 6px;color:var(--muted)}
+.video-meta .type-music{color:#b32656}
+.video-meta .type-tutorial{color:#3153cf}
+[data-theme=dark] .video-meta .type-music{color:#f9a9c6}
+[data-theme=dark] .video-meta .type-tutorial{color:var(--blue)}
+.video-library .lines strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.video-library .row{min-height:80px}
+.video-empty>svg{height:39px;width:39px}
+.video-empty button,.none button.plain{min-height:44px}
+.keep-link{display:block;min-height:46px;font-size:15px;font-weight:650;margin:6px auto 0;padding:0 15px}
+.keep-link+.keep-link{margin-top:0}
+@media(max-width:370px){
+  .video-library header{gap:8px}
+  .video-library header .folder-name{font-size:22px}
+  .playlist-action{padding:0 10px;font-size:13px}
+  .video-tags{gap:6px}
+  .video-tags button{font-size:13px;padding:0 9px}
+  .video-types button{gap:4px;font-size:13px}
+}
+@media(max-width:319px){.playlist-action svg,.video-types svg{display:none}}

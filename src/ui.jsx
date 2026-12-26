@@ -1,6 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Smartphone, Sun, Moon} from 'lucide-react'
+import {Smartphone, Sun, Moon, Tags, Music2, GraduationCap} from 'lucide-react'
+import {videoInfo,videoGroups,videoLabels,videoMatches,videoSearch,cleanCategories} from './video.mjs'
 import {Settings, Plus, Search, X, ArrowLeft, ArrowUpDown, Star, Ellipsis, Globe, ClipboardPaste, Copy, Check, Pencil, Trash2, Share2, ChevronDown, Download, Upload, Sparkles, Folder, CheckCircle2, CircleAlert, AppWindow, ArrowUpRight, ListVideo, RefreshCw, ChevronRight, Chrome} from 'lucide-react'
 import {baseFolders, empty, uid, key, hostOf, videoId, extract, autoAddress, nameFor, display, folderId, classify, foldersOf, readBackup, playlistId, mergeInbox} from './library.mjs'
 import {art} from '../build/art.js'
@@ -104,13 +105,16 @@ function Site({url}){
   }
   return <span aria-hidden="true" className={'site tone'+tint} style={{'--site-bg':bg,'--site-fg':fg}}>{graphic}</span>
 }
-function Row({link,folder,onMenu}){
+function Row({link,folder,onMenu,info,youtube}){
   return <div className="row">
     <button className="open" onClick={()=>openURL(link.url)} title={link.url}>
       <Site url={link.url}/>
       <span className="lines">
         <strong>{link.star&&<Star className="gold" size={14} fill="currentColor"/>}{display(link)}</strong>
-        <span className="meta"><span>{hostOf(link.url)}</span><i className={'dot tone'+folder.color}/><span>{folder.name}</span></span>
+        {info?<span className="video-meta">
+          {(!youtube&&link.manual)&&<span>{folder.name}</span>}
+          {videoLabels(info).map((name,i)=><span key={name} className={i===0?'type-'+info.kind:''}>{name}</span>)}
+        </span>:<span className="meta"><span>{hostOf(link.url)}</span><i className={'dot tone'+folder.color}/><span>{folder.name}</span></span>}
       </span>
     </button>
     <IconButton label={'Options for '+display(link)} onClick={onMenu}><Ellipsis size={21}/></IconButton>
@@ -152,7 +156,7 @@ function LinkForm({link,initial='',folders,preferred,save}){
   const found=extract(text)
   const same=found?.url===link?.url
   const hint=found?.title || (same && (link?.fetched||link?.hint)) || ''
-  const inferred=classify(found?.url, title || hint, same?link?.author:'')
+  const inferred=found&&same&&link?folderId({...link,title,manual:''}):classify(found?.url, title || hint, same?link?.author:'')
   const current = folders.find(f=>f.id===(manual||inferred))
   function change(t){setText(t);setError('')}
   function submit(e){
@@ -225,6 +229,46 @@ function Nothing({folder,starred,search,setup,auto}){
 function YouTubeIcon(){
   return <svg width="25" height="25" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="5.4" width="30" height="21.2" rx="6.6" fill="#ff0033"/><path d="M13 11.2 21 16 13 20.8Z" fill="#fff"/></svg>
 }
+const videoTags=[['bn','Bengali'],['baul','Baul'],['hi','Hindi'],['rabindra','Rabindra Sangeet'],['folk','Folk']]
+function VideoFilters({videos,kind,tag,onKind,onTag,musicOnly}){
+  const available=videos.filter(v=>!kind||kind===v.kind)
+  const options=videoTags.filter(([id])=>tag===id||available.some(v=>videoMatches(v,id)))
+  return <section className="video-controls" aria-label="Video filters">
+    {!musicOnly&&<div className="appearance video-types" role="group" aria-label="Video type">
+      {[['','All',null],['music','Music',Music2],['tutorial','Tutorials',GraduationCap]].map(([value,name,Icon])=>
+        <button key={name} aria-pressed={value===kind} onClick={()=>onKind(value)}>{Icon&&<Icon size={17}/>}{name}</button>)}
+    </div>}
+    {!!options.length&&<div className="video-tags" role="group" aria-label="Language or music style">
+      {options.map(([id,label])=><button key={id} aria-pressed={tag===id} onClick={()=>onTag(tag===id?'':id)}>
+        {tag===id&&<Check size={15}/>}{label}<span aria-hidden="true">{available.filter(v=>videoMatches(v,id)).length}</span>
+      </button>)}
+    </div>}
+  </section>
+}
+function VideoCategories({link,save}){
+  const [values,setValues]=useState(link.categories||{})
+  const inferred=videoInfo({...link,categories:null})
+  const current=videoInfo({...link,categories:values})
+  return <form onSubmit={e=>{e.preventDefault();save(cleanCategories(values))}}>
+    <p>Stash uses the title and channel. Choose a category to correct a guess, or use Auto to follow new details.</p>
+    {Object.entries({kind:'Video type',language:'Language',style:'Music style'}).map(([field,label])=>{
+      if(field==='style'&&current.kind!=='music')return null
+      const options=videoGroups[field]
+      const automatic=field==='style'?videoInfo({...link,categories:{kind:'music'}}).style:inferred[field]
+      const name=options[values[field]]||'Auto · '+options[automatic]
+      return <div key={field}>
+        <label htmlFor={'category-'+field}>{label}</label>
+        <div className="select-field"><span>{name}</span><ChevronDown size={18}/>
+          <select id={'category-'+field} value={values[field]||''} onChange={e=>setValues({...values,[field]:e.target.value})}>
+            <option value="">Auto · {options[automatic]}</option>
+            {Object.entries(options).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+          </select>
+        </div>
+      </div>
+    })}
+    <button className="primary wide" type="submit"><Check size={20}/>Save categories</button>
+  </form>
+}
 function YouTubePanel({status,refresh,unlink,initial}) {
   const [url,setUrl]=useState(initial||'')
   const [error,setError]=useState('')
@@ -249,7 +293,7 @@ function YouTubePanel({status,refresh,unlink,initial}) {
   return <div className="youtube-panel">
     <button type="button" className="shortcut" onClick={()=>openURL('https://www.youtube.com/playlist?list=LL')}>
       <span className="service-logo"><YouTubeIcon/></span>
-      <span><strong>Liked videos</strong><small>Open your private Likes in YouTube</small></span>
+      <span><strong>Open Liked videos</strong><small>Private Likes can’t sync.</small></span>
       <ArrowUpRight size={19}/>
     </button>
     <form onSubmit={sync}>
@@ -261,16 +305,15 @@ function YouTubePanel({status,refresh,unlink,initial}) {
         <p>In YouTube, use <b>Save</b> to add videos to this playlist. Stash checks when you open the app and about every 30 minutes in the background.</p>
         <p className="small-print">Keep the newest additions first. YouTube usually shows 15 videos in its feed.</p>
       </>:<>
-        <h3>Save videos without sharing</h3>
-        <p>Link one playlist without signing in to Stash. New videos go to their folders automatically.</p>
+        <h3>Sync a playlist without signing in</h3>
         <ol className="steps">
-          <li>Create a <b>public or unlisted playlist</b> in YouTube and add a video. Sort by <b>Date added (newest)</b>.</li>
+          <li>In YouTube, create an unlisted or public playlist called <b>Stash</b>. Add a video and put newest first.</li>
           <li>Copy the playlist link and paste it below.</li>
-          <li>Next time, tap <b>Save</b> in YouTube and choose that playlist.</li>
+          <li>Use <b>Save → Stash</b> in YouTube. Open this app to import and sort new videos.</li>
         </ol>
         <label htmlFor="playlist-url">Playlist link</label>
         <div className="text-field"><input ref={input} id="playlist-url" value={url} onChange={e=>{setUrl(e.target.value);setError('')}} inputMode="url" autoComplete="off" spellCheck="false" autoCapitalize="none" placeholder="youtube.com/playlist?list=…"/><button type="button" className="plain" onClick={pasteURL}>Paste</button></div>
-        <p className="small-print">Anyone with an unlisted link can view its playlist. Stash needs a readable YouTube feed, usually limited to the first 15 videos.</p>
+        <p className="small-print">Anyone with the link can view an unlisted playlist. Stash needs a readable feed, usually limited to 15 videos.</p>
       </>}
       {(error||status.error)&&<p className="error" role="alert">{error||status.error}</p>}
       <button disabled={status.busy} type="submit" className="primary wide"><RefreshCw size={18} className={status.busy?'spin':''}/>{status.busy?'Checking playlist…':status.id?'Sync now':'Link playlist'}</button>
@@ -288,11 +331,12 @@ function AutoSwitch({auto,toggle}){
 }
 function ChromePanel({auto,toggle}) {
   return <div className="chrome-panel">
+    <div className="tip"><Share2 size={20}/><div><strong>Stay in Chrome</strong><p>Choose <b>Share → Stash</b>. A short confirmation appears and closes automatically. No need to open the library.</p></div></div>
     <AutoSwitch auto={auto} toggle={toggle}/>
     <div className="footnote"><strong>Copy a link and open Stash</strong>
       <p>{!auto&&'Turn on auto-save above. '}Tap Chrome’s address bar, tap <b>Copy</b>, then open <b>Stash</b>. Tap <b>Undo</b> if you change your mind.</p>
     </div>
-    <h3>Prefer to stay in Chrome?</h3>
+    <h3>Save from Quick Settings</h3>
     <ol className="steps">
       <li>Add the optional Quick Settings tile below.</li>
       <li>Copy the address, swipe down and tap <b>Save to Stash</b>.</li>
@@ -320,18 +364,25 @@ function App() {
     const after=mergeInbox(before,[{url,time:Date.now()}])
     if(after===before){
       phone.handled(stamp)
+      if(!popup&&offerPlaylist(url))return
       if(!popup&&!notice)notify('Link already saved')
       return
     }
     if(!commit(after))return
     phone.handled(stamp)
     const item=after.links[0]
-    if(!popup)go()
+    if(!popup)go(youtube&&videoId(item.url)?'@youtube':'')
+    if(!popup&&offerPlaylist(url,item.id))return
     notify('Saved','Undo',()=>{
       if(change({links:latest.current.links.filter(l=>l.id!==item.id)}))notify('Auto-save undone')
     },item.id)
   }
   const [source,setSource]=useState(()=>phone?JSON.parse(phone.playlistStatus()):{})
+  function offerPlaylist(url,addedId){
+    if(!phone||source.id||source.busy||videoId(url)||!playlistId(url))return false
+    dialog('pair',{url,addedId})
+    return true
+  }
   function refreshSource(){
     if(!phone)return
     setSource(JSON.parse(phone.playlistStatus()))
@@ -352,9 +403,8 @@ function App() {
       if(!phone.ack(JSON.stringify(batch.map(l=>l.id))))break
       batch=JSON.parse(phone.incoming())
     }
-    if(!popup&&added===1&&newest&&!source.id&&playlistId(newest.url)&&!videoId(newest.url)){
-      notify('Playlist saved','Set up sync',()=>dialog('youtube',{url:newest.url}))
-    }else if(!popup&&added===1&&newest){
+    if(!popup&&added===1&&newest&&offerPlaylist(newest.url,newest.id))return
+    if(!popup&&added===1&&newest){
       notify('Saved','Edit',()=>dialog('edit',{id:newest.id}),newest.id)
     }else if(!popup&&added)notify(added+' links added to your library')
   }
@@ -363,11 +413,20 @@ function App() {
   const latest=useRef(data)
   const [query,setQuery]=useState('')
   const [folder,setFolder]=useState('')
+  const [kind,setKind]=useState('')
+  const [tag,setTag]=useState('')
+  const youtube=folder==='@youtube'
+  const videoMap=React.useMemo(()=>{
+    const map=new Map()
+    for(const link of data?.links||[])if(videoId(link.url))map.set(link.id,videoInfo(link))
+    return map
+  },[data?.links])
   const [starred,setStarred]=useState(false)
   const [popup,setPopup]=useState(null)
   const [notice,setNotice]=useState(null)
   const timer=useRef()
   const attempted=useRef(new Set())
+  const failedLookups=useRef(new Set())
   const file=useRef()
   const search=useRef()
   const close=()=>setPopup(null)
@@ -389,7 +448,7 @@ function App() {
     return change({links:latest.current.links.map(l=>l.id===id?{...l,...patch}:l)})
   }
   function go(id=''){
-    setQuery('');setFolder(id);setStarred(false);close()
+    setQuery('');setFolder(id);setStarred(false);setKind('');setTag('');close()
     window.scrollTo(0,0)
   }
   function dialog(type,opts={}){
@@ -402,6 +461,7 @@ function App() {
     const existing=db.links.find(l=>l.id!==editing?.id&&key(l.url)===matchKey)
     if(existing){
       if(editing){notify('That link is already in your library.');return}
+      if(offerPlaylist(record.url))return
       close()
       notify('Already in '+foldersOf(db).find(f=>f.id===folderId(existing))?.name, 'Edit',()=>dialog('edit',{id:existing.id}))
       return
@@ -413,15 +473,12 @@ function App() {
       title:shared?'':record.title||'',
       hint:shared?record.title:record.hint||(old?.url===record.url?old.hint:'')||'',
       manual:record.manual||'',
-      ...(old?.url!==record.url?{fetched:'',author:''}:{})
+      ...(old?.url!==record.url?{fetched:'',author:'',categories:undefined}:{})
     }
     if(!change({links:old?db.links.map(l=>l.id===old.id?item:l):[item,...db.links]})) return
     close()
-    if(!old) go(shared||folderId(item)!==folder?'':folder)
-    if(phone&&!old&&!source.id&&playlistId(item.url)&&!videoId(item.url)){
-      notify('Playlist saved', 'Set up sync',()=>dialog('youtube',{url:item.url}))
-      return
-    }
+    if(!old) go(youtube&&videoId(item.url)?'@youtube':shared||folderId(item)!==folder?'':folder)
+    if(!old&&offerPlaylist(item.url,item.id))return
     notify(old?'Changes saved':'Saved', 'Edit', ()=>dialog('edit',{id:item.id}),item.id)
   }
   function confirmRemove(link){
@@ -434,7 +491,7 @@ function App() {
   async function fastPaste(){
     const t=await pasted()
     const found=extract(t)
-    if(found) saveLink({url:found.url,hint:found.title,manual:folder})
+    if(found) saveLink({url:found.url,hint:found.title,manual:youtube?'':folder})
     else {dialog('add');notify('No link found. Paste or type a URL below.')}
   }
   async function copyURL(url){
@@ -461,12 +518,30 @@ function App() {
     try {const restored=readBackup(raw);dialog('restore',{restored})}
     catch{notify('Choose a valid Stash backup file.')}
   }
+  function lookupTitles(db){
+    if(!phone||!db?.lookup)return
+    let budget=6
+    for(const l of db.links){
+      const id=videoId(l.url)
+      if(id&&!l.fetched&&!attempted.current.has(id)){
+        attempted.current.add(id);phone.video(id)
+        if(!--budget)break
+      }
+    }
+  }
   useLayoutEffect(()=>{
     window.stashInbox=receiveInbox
+    window.stashVisit=()=>{
+      for(const id of failedLookups.current)attempted.current.delete(id)
+      failedLookups.current.clear()
+      lookupTitles(latest.current)
+    }
     window.stashAuto=receiveAuto
     window.stashBack=()=>{
       if(popup){close();return true}
       if(query){setQuery('');search.current?.blur();return true}
+      if(tag){setTag('');return true}
+      if(kind){setKind('');return true}
       if(starred){setStarred(false);return true}
       if(folder){go();return true}
       return false
@@ -484,7 +559,9 @@ function App() {
     window.stashImport=imported
     window.stashVideo=(id,info)=>{
       const db=latest.current
-      if(!db||!db.lookup||!info?.title)return
+      if(!db||!db.lookup)return
+      if(!info?.title){failedLookups.current.add(id);return}
+      failedLookups.current.delete(id)
       let changed=false
       const links=db.links.map(l=>{
         if(videoId(l.url)!==id||l.fetched) return l
@@ -501,30 +578,29 @@ function App() {
     return ()=>window.removeEventListener('keydown',onKey)
   })
   useEffect(()=>{receiveInbox();window.stashReceive();receiveAuto()},[])
-  useEffect(()=>{
-    if(!phone||!data?.lookup)return
-    let budget=6
-    for(const l of data.links){
-      const id=videoId(l.url)
-      if(id&&!l.fetched&&!attempted.current.has(id)){
-        attempted.current.add(id);phone.video(id)
-        if(!--budget)break
-      }
-    }
-  },[data])
+  useEffect(()=>{lookupTitles(data)},[data])
   if(!data) return <main className="none"><CircleAlert/><strong>Library unavailable</strong><p>Your saved file could not be opened. Close Stash and try again. Your file has been left in place.</p></main>
   const folders=foldersOf(data)
   const inside=folders.find(f=>f.id===folder)
   const names=Object.fromEntries(folders.map(f=>[f.id,f]))
   const counts={}
   const needle=query.trim().toLowerCase()
+  const available=[]
   const filtered=data.links.filter(l=>{
-    const id=folderId(l)
+    const info=videoMap.get(l.id)
+    const id=folderId(l,info)
     counts[id]=(counts[id]||0)+1
-    return (!folder||id===folder)&&(!starred||l.star)&&(!needle||[l.url,display(l),l.author,names[id]?.name].join(' ').toLowerCase().includes(needle))
+    if(youtube?!info:folder&&id!==folder)return false
+    if(info)available.push(info)
+    if((kind&&info?.kind!==kind)||(tag&&(!info||!videoMatches(info,tag))))return false
+    if(starred&&!l.star)return false
+    if(!needle)return true
+    const index=[l.url,display(l),l.author,names[id]?.name,info?videoSearch(info):''].join(' ').toLowerCase().normalize('NFC')
+    return needle.normalize('NFC').split(/\s+/).every(term=>index.includes(term))
   }).sort((a,b)=>data.sort==='recent'?b.time-a.time:data.sort==='oldest'?a.time-b.time:display(a).localeCompare(display(b)))
   const link=data.links.find(l=>l.id===popup?.id)
   const justSaved=data.links.find(l=>l.id===notice?.savedId)
+  const savedVideo=justSaved&&!justSaved.manual&&videoMap.get(justSaved.id)
   const mode=popup?.type
   const custom=inside&&!baseFolders.includes(inside)
   function manage(f){
@@ -535,40 +611,55 @@ function App() {
     const links=data.links.map(l=>l.manual===folder?{...l,manual:''}:l)
     if(change({folders:data.folders.filter(f=>f.id!==folder),links})){go();notify('Folder removed. Links kept.')}
   }
-  return <div className="wrap">
+  function setupPlaylist(){
+    const recent=data.links[0]?.url
+    dialog('youtube',{url:!source.id&&recent&&playlistId(recent)&&!videoId(recent)?recent:''})
+  }
+  return <div className={'wrap'+(youtube?' video-library':'')}>
     <header>
-      {inside?<><IconButton className="circle" label="Back to library" onClick={()=>go()}><ArrowLeft size={22}/></IconButton><h1 className="folder-name">{inside.name}</h1></>:<h1><Mark/>Stash</h1>}
+      {youtube||inside?<><IconButton className="circle" label="Back to library" onClick={()=>go()}><ArrowLeft size={22}/></IconButton><h1 className="folder-name">{youtube?'YouTube':inside.name}</h1></>:<h1><Mark/>Stash</h1>}
       <div className="head-actions">
-      {phone&&!inside&&<IconButton className="circle youtube-action" label="YouTube" onClick={()=>dialog('youtube')}><YouTubeIcon/></IconButton>}
-      {custom?<IconButton className="circle" label="Edit folder" onClick={()=>dialog('folder')}><Pencil size={19}/></IconButton>:
+      {(phone||videoMap.size>0)&&!inside&&!youtube&&<IconButton className="circle youtube-action" label="YouTube" onClick={()=>go('@youtube')}><YouTubeIcon/></IconButton>}
+      {phone&&youtube?<button className="playlist-action" onClick={setupPlaylist}>{source.busy?<RefreshCw size={17} className="spin"/>:<ListVideo size={18}/>}{source.id?'Playlist sync':'Link playlist'}</button>:custom?<IconButton className="circle" label="Edit folder" onClick={()=>dialog('folder')}><Pencil size={19}/></IconButton>:
       <IconButton className="circle" label="Settings" onClick={()=>dialog('settings')}><Settings size={21}/></IconButton>}
       </div>
     </header>
     <main>
       <div className="search">
-        <Search size={20}/><input ref={search} type="search" aria-label="Search links" value={query} placeholder={inside?'Search this folder':'Search links'} onChange={e=>setQuery(e.target.value)} />
+        <Search size={20}/><input ref={search} type="search" aria-label="Search links" value={query} placeholder={youtube?'Search videos, channels or categories':inside?'Search this folder':'Search links'} onChange={e=>setQuery(e.target.value)} />
         {query&&<IconButton label="Clear search" onClick={()=>{setQuery('');search.current.focus()}}><X size={18}/></IconButton>}
       </div>
-      {!inside&&!needle&&<section className="folders">
+      {!inside&&!youtube&&!needle&&<section className="folders">
         <div className="titlebar"><h2>Folders</h2><IconButton label="New folder" onClick={()=>dialog('folder')}><Plus size={23}/></IconButton></div>
         <div className="grid">{folders.map(f=><Tile key={f.id} f={f} count={counts[f.id]||0} onClick={()=>go(f.id)}/>)}</div>
       </section>}
+      {youtube&&source.error&&<button className="sync-error" onClick={setupPlaylist}><CircleAlert size={17}/>Playlist sync failed. Tap to review.</button>}
+      {(youtube||folder==='music')&&(available.length>0||tag||kind)&&<VideoFilters videos={available} kind={kind} tag={tag} onKind={v=>{setKind(v);setTag('')}} onTag={setTag} musicOnly={!youtube}/>}
       <section className="list">
         <div className="titlebar">
           <div className="tabs">
-            <button aria-pressed={!starred} onClick={()=>setStarred(false)}>{needle?'Results':'All links'}</button>
+            <button aria-pressed={!starred} onClick={()=>setStarred(false)}>{needle?'Results':youtube?'Videos':'All links'}</button>
             <button aria-pressed={starred} onClick={()=>setStarred(true)}>Starred</button>
           </div>
           <IconButton label="Sort links" onClick={()=>dialog('sort')}><ArrowUpDown size={19}/></IconButton>
         </div>
-        {filtered.length?filtered.map(l=><Row key={l.id} link={l} folder={names[folderId(l)]} onMenu={()=>dialog('menu',{id:l.id})}/>):<Nothing setup={()=>dialog('chrome')} auto={auto} folder={inside} starred={starred} search={needle}/>}
+        {filtered.length?filtered.map(l=><Row key={l.id} link={l} folder={names[folderId(l,videoMap.get(l.id))]} info={videoMap.get(l.id)} youtube={youtube} onMenu={()=>dialog('menu',{id:l.id})}/>):
+          youtube&&!available.length&&!needle?<div className="none video-empty">
+            <YouTubeIcon/><strong>{source.busy?'Checking your playlist…':'Save your first video'}</strong>
+            <p>Share a video to Stash or link a YouTube playlist once. Stash sorts songs and tutorials automatically.</p>
+            {phone&&<button className="plain" onClick={setupPlaylist}>{source.id?'Manage playlist':'Set up playlist sync'}</button>}
+          </div>:kind||tag?<div className="none"><Search/><strong>No matching videos</strong><button className="plain" onClick={()=>go(folder)}>Clear filters</button></div>:
+          <Nothing setup={()=>dialog('chrome')} auto={auto} folder={inside} starred={starred} search={needle}/>}
       </section>
     </main>
     <div className="bottom">
       <button className="secondary" onClick={fastPaste}><ClipboardPaste size={19}/>Paste link</button>
       <button className="primary" onClick={()=>dialog('add')}><Plus size={23}/>Add link</button>
     </div>
-    {(mode==='add'||mode==='edit')&&<Sheet title={link?'Edit link':'Add link'} close={close}><LinkForm folders={folders} link={link} preferred={folder} save={saveLink}/></Sheet>}
+    {(mode==='add'||mode==='edit')&&<Sheet title={link?'Edit link':'Add link'} close={close}><LinkForm folders={folders} link={link} preferred={youtube?'':folder} save={saveLink}/></Sheet>}
+    {mode==='categories'&&link&&<Sheet title="Video categories" close={close}><VideoCategories link={link} save={categories=>{
+      if(update(link.id,{categories})){close();notify('Categories updated')}
+    }}/></Sheet>}
     {mode==='folder'&&<Sheet title={custom?'Edit folder':'New folder'} close={close}>
       <FolderForm folder={custom?inside:null} folders={folders} save={manage} remove={()=>dialog('removeFolder')}/>
     </Sheet>}
@@ -580,6 +671,7 @@ function App() {
       <div className="detail"><Site url={link.url}/><div><strong>{display(link)}</strong><p>{link.url}</p></div></div>
       <Action icon={Star} onClick={()=>{change({links:data.links.map(l=>l.id===link.id?{...l,star:!l.star}:l)});close();notify(link.star?'Removed from starred':'Added to starred')}}>{link.star?'Unstar link':'Star link'}</Action>
       <Action icon={Pencil} onClick={()=>dialog('edit',{id:link.id})}>Edit or move</Action>
+      {videoMap.has(link.id)&&<Action icon={Tags} onClick={()=>dialog('categories',{id:link.id})}>Video categories</Action>}
       <Action icon={Globe} onClick={()=>{close();openURL(link.url,true)}}>Open in browser</Action>
       {phone&&<Action icon={AppWindow} onClick={()=>{close();phone.choose(link.url)}}>Open with…</Action>}
       <Action icon={Copy} onClick={()=>copyURL(link.url)}>Copy link</Action>
@@ -588,6 +680,20 @@ function App() {
     </Sheet>}
     {mode==='copy'&&<Sheet title="Copy link" close={close}><div className="text-field"><input readOnly value={popup.url} onFocus={e=>e.target.select()}/></div></Sheet>}
     {mode==='youtube'&&<Sheet title="YouTube" close={close}><YouTubePanel status={source} refresh={refreshSource} initial={popup.url} unlink={()=>dialog('unlink')}/></Sheet>}
+    {mode==='pair'&&<Sheet title="Link this playlist?" close={close}>
+      <div className="detail"><YouTubeIcon/><div><strong>Playlist link saved</strong><p>{popup.url}</p></div></div>
+      <p>Link once. Then use <b>Save</b> in YouTube and choose this playlist. Stash will check for new videos when you open it and periodically in the background.</p>
+      <p className="small-print">Use a public or unlisted playlist with the newest videos first. Anyone with an unlisted link can view it. Private Likes can’t sync.</p>
+      <button className="primary wide" onClick={()=>{
+        if(phone.syncPlaylist(playlistId(popup.url))){
+          refreshSource();go('@youtube')
+        }else notify('A sync is in progress. Try again shortly.')
+      }}><ListVideo size={20}/>Link playlist</button>
+      <button className="keep-link" onClick={close}>Keep link only</button>
+      {popup.addedId&&<button className="keep-link red" onClick={()=>{
+        if(change({links:latest.current.links.filter(l=>l.id!==popup.addedId)})){close();notify('Save undone')}
+      }}>Undo save</button>}
+    </Sheet>}
     {mode==='unlink'&&<Sheet title="Stop playlist sync?" close={()=>dialog('youtube')}><p>Your saved links will stay in Stash. New videos will stop importing.</p><button className="primary wide danger" onClick={()=>{phone.unlinkPlaylist();refreshSource();close();notify('Playlist unlinked')}}>Unlink playlist</button></Sheet>}
     {mode==='chrome'&&<Sheet title="Save from Chrome" close={close}><ChromePanel auto={auto} toggle={toggleAuto}/></Sheet>}
     {mode==='settings'&&<Sheet title="Settings" close={close}>
@@ -595,11 +701,11 @@ function App() {
       {phone&&<div className="integrations">
         <AutoSwitch auto={auto} toggle={toggleAuto}/>
         <Action icon={Chrome} end={<ChevronRight size={18}/>} onClick={()=>dialog('chrome')}>Save from Chrome</Action>
-        <Action icon={YouTubeIcon} end={<ChevronRight size={18}/>} onClick={()=>dialog('youtube')}>YouTube playlist sync</Action>
+        <Action icon={YouTubeIcon} end={<ChevronRight size={18}/>} onClick={setupPlaylist}>YouTube playlist sync</Action>
       </div>}
-      <div className="tip"><Share2 size={20}/><div><strong>Save from any app</strong><p>Choose Share → Stash to save a link instantly. Tap a saved link to open it in its app or your default browser.</p></div></div>
+      <div className="tip"><Share2 size={20}/><div><strong>Save without switching apps</strong><p>Choose Share → Stash in Chrome or YouTube. A short confirmation closes automatically. Tap a saved link to reopen it.</p></div></div>
       {phone&&<><button className="action lookup" role="switch" aria-checked={data.lookup} onClick={()=>{attempted.current.clear();change({lookup:!data.lookup})}}><Sparkles size={21}/><span>YouTube titles</span><i className="switch"/></button>
-      <p className="help">Look up video titles on YouTube to help sort links. Only the video ID is sent. Unlabeled YouTube videos default to Music.</p></>}
+      <p className="help">Look up titles and channels to sort songs and tutorials. Only the video ID is sent for this lookup. Change a guess under ⋯ → Video categories.</p></>}
       <Action icon={Download} onClick={backup}>Export backup</Action>
       <Action icon={Upload} onClick={()=>phone?phone.backup(false):file.current.click()}>Restore backup</Action>
       <p className="help footer">Links stay on this device. Export a backup before uninstalling Stash or switching phones.</p>
@@ -611,7 +717,7 @@ function App() {
     </Sheet>}
     {notice&&<div className={'notice'+(mode?' top':'')} role="status">
       {justSaved&&<CheckCircle2 size={20}/>}
-      <span>{justSaved?'Saved to '+names[folderId(justSaved)]?.name:notice.message}</span>
+      <span>{savedVideo?'Saved · '+videoLabels(savedVideo).join(' · '):justSaved?'Saved to '+names[folderId(justSaved)]?.name:notice.message}</span>
       {notice.action&&<button onClick={()=>{setNotice(null);notice.action()}}>{notice.label}</button>}
     </div>}
   </div>
