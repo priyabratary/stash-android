@@ -30,14 +30,14 @@ function languageOf(s){
   return ''
 }
 const lesson=/\b(tutorials?|how to|lesson[s]?|masterclass|walkthrough|step by step|full course|for beginners|beginner s guide|explained|learn|learning|tips and tricks|kaise (?:kare|karen|banaye|sikhe)|class \d+|part \d+ tutorial)\b|টিউটোরি[যয়]়?াল|টিউটোরি(?:য়|য়)াল|কীভাবে|কিভাবে|কী ভাবে|শিখুন|শেখার|শিখবেন|প্রশিক্ষণ|ক্লাস [০-৯]|कैसे|सीखें|सीखिए|ट्यूटोरियल|सिखाएं/u
-const notSong=/\b(interview|podcast|trailer|teaser|review|reaction|documentary|news|vlog|gaming|history of|biography|short film|movie scene)\b|সাক্ষাৎকার|জীবনী|সংবাদ|ট্রেলার|समाचार|ट्रेलर/u
-const song=/\b(music|songs?|g[ae]an|gan|gaana|gana|geet|sangeet|official (?:music |lyric )?(?:video|audio)|lyrics?|lyrical|ft|feat|featuring|remix|mix|lo ?fi|soundtrack|acoustic|dj|albums?|concert|live performance|beats|vevo|cover|audio|track|mp3|melody|piano|guitar|rap|band|singer|bollywood hits|bhajan|ghazal|qawwali)\b|গান|গীত|সংগীত|সঙ্গীত|সুরকার|কণ্ঠ|বাউল|লিরিক|গজল|গায়ক|कवर|गान[ाे]|संगीत|गीत|भजन|ग़ज़ल|गायक/u
+const notSong=/\b(interview|podcast|trailer|teaser|review|reaction|documentary|news|vlog|gaming|gameplay|unboxing|highlights|recipe|history of|biography|short film|movie scene)\b|সাক্ষাৎকার|জীবনী|সংবাদ|ট্রেলার|समाचार|ट्रेलर/u
+const song=/\b(music|songs?|g[ae]an|gan|gaana|gana|geet|sangeet|official (?:music |lyric )?(?:video|audio)|lyrics?|lyrical|ft|feat|featuring|remix|mix|lo ?fi|soundtrack|acoustic|dj|albums?|concert|live performance|beats|vevo|cover|audio|track|mp3|melody|piano|guitar|rap|band|singer|bollywood hits|full video song|full video|video song|title track|unplugged|slowed|reverb|jukebox|mashup|karaoke|bhajan|ghazal|qawwali)\b|গান|গীত|সংগীত|সঙ্গীত|সুরকার|কণ্ঠ|বাউল|লিরিক|গজল|গায়ক|कवर|गान[ाे]|संगीत|गीत|भजन|ग़ज़ल|गायक/u
 export function videoInfo(link){
   const text=normal([link.title,link.fetched,link.hint].filter(Boolean).join(' '))
   const by=normal(link.author)
   const style=styleOf(text)||styleOf(by)
   const hasMusic=style||song.test(text)||/[♪♫🎵🎶]/u.test([link.title,link.fetched,link.hint].join(' '))||
-    /\b(topic|records|music|musicals|audio|saregama|t series|vevo|songs)\b|vevo$/u.test(by)||/^https?:\/\/music\.youtube\.com\//i.test(link.url)
+    /\b(topic|records|music|musicals|audio|saregama|t series|coke studio|tips official|yrf|vevo|songs)\b|vevo$/u.test(by)||/^https?:\/\/music\.youtube\.com\//i.test(link.url)
   const manual=link.categories||{}
   const kind=manual.kind||(lesson.test(text)?'tutorial':notSong.test(text)?'other':hasMusic?'music':'other')
   const language=manual.language||languageOf(text)||(style==='rabindra'?'bn':'')||languageOf(by)||'other'

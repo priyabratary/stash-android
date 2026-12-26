@@ -2,7 +2,7 @@
 
 Copy a link in Chrome, then open Stash. Your link appears in Music, Websites, AI or Effects. You can also share links straight from YouTube and other apps. Your library stays on your phone.
 
-[**Download Stash 1.3 for Android**](https://raw.githubusercontent.com/priyabratary/stash-android/main/downloads/Stash-1.3.apk) · Android 8 or later · Signed APK
+[**Download Stash 1.4 for Android**](https://raw.githubusercontent.com/priyabratary/stash-android/main/downloads/Stash-1.4.apk) · Android 8 or later · Signed APK
 
 <p>
   <img src="docs/youtube.png" width="255" alt="Saved YouTube videos grouped by type, language and style">
@@ -12,21 +12,28 @@ Copy a link in Chrome, then open Stash. Your link appears in Music, Websites, AI
 <details>
 <summary>Verify the APK</summary>
 
-The SHA-256 checksum for `Stash-1.3.apk` is
+The SHA-256 checksum for `Stash-1.4.apk` is
 
 ```text
-d563adad919384d47ba27ffa1b012dcd4f83ff6eb779a061f20f4e06092c01c8
+d55f92bcba170851dc80333794fcb87effe892e94bebe199160710be156054a5
 ```
 
 </details>
 
+## New in 1.4
+
+- **Pick the folder while you save.** After Share → Stash or the Quick Settings tile, a small card shows the suggested folder. Tap another folder to move the link, or touch anywhere else to close it. YouTube videos use the title and channel once they are found. Open Stash once after installing so the card knows your own folders and title setting.
+- **Copy in one tap.** Every saved link has a copy button.
+- **Categories for website links.** Open Websites to filter by Shopping, Design, Coding, Learning, News, Social or Videos. Use **⋯ → Website category** to correct one.
+- **Fewer wrong folders.** Phrases such as "side effects", "order track" and "cover letter" no longer count as Effects or Music.
+
 ## New in 1.3
 
-Install over 1.0, 1.1 or 1.2 by tapping **Update**. Keep the installed app in place to preserve your library. No login or keyboard change is required.
+Install over an earlier version by tapping **Update**. Keep the installed app in place to preserve your library. No login or keyboard change is required.
 
 ### Save without opening the library
 
-In Chrome or YouTube, choose **Share → Stash**. A brief confirmation closes automatically so you can keep browsing or watching. Shared links are saved on the phone immediately, and the library sorts them the next time you open it. Use **⋯ → Edit or move** for changes.
+In Chrome or YouTube, choose **Share → Stash**. A small card confirms the folder and closes automatically so you can keep browsing or watching. Shared links are saved on the phone immediately, and join the library the next time you open it. Use **⋯ → Edit or move** for changes.
 
 If you use **Copy** instead, tap the **Save to Stash** Quick Settings tile or open Stash while the link is still on your clipboard. [Android limits clipboard access](https://developer.android.com/about/versions/10/privacy/changes#clipboard-data), so keeping the app in the background cannot automatically capture each copy with your regular keyboard.
 
@@ -56,7 +63,7 @@ The app looks for clues in titles and channel names on your device. It does not 
 
 **Chrome on Android**
 
-In Settings → Save from Chrome, tap Add Quick Settings tile. Place Save to Stash in the first row by editing Android Quick Settings. On older devices you can add it manually in that editor. Tap the Chrome address bar, copy the URL, swipe down and tap Save to Stash. A small confirmation closes automatically. A second shortcut handles web addresses selected in the Android text menu wherever the source app supports PROCESS_TEXT. The tile reads the clipboard only while its own user-invoked activity has focus. The selection action reads only what the calling app supplied.
+In Settings → Save from Chrome, tap Add Quick Settings tile. Place Save to Stash in the first row by editing Android Quick Settings. On older devices you can add it manually in that editor. Tap the Chrome address bar, copy the URL, swipe down and tap Save to Stash. A small card shows the folder and closes automatically. A second shortcut handles web addresses selected in the Android text menu wherever the source app supports PROCESS_TEXT. The tile reads the clipboard only while its own user-invoked activity has focus. The selection action reads only what the calling app supplied.
 
 **YouTube playlist limits**
 
@@ -68,9 +75,9 @@ The network-state and boot permissions let Android schedule the network job and 
 
 ## Using Stash
 
-Open the signed Stash-1.3.apk on your Android phone and follow the installer prompts. The app targets Android 16, supports installation from Android 8 onward, and needs an up-to-date Android System WebView. This is a standalone build distributed outside Google Play.
+Open the signed Stash-1.4.apk on your Android phone and follow the installer prompts. The app targets Android 16, supports installation from Android 8 onward, and needs an up-to-date Android System WebView. This is a standalone build distributed outside Google Play.
 
-- Use **Share → Stash** to save individual links. The confirmation dismisses itself. Sharing a playlist opens setup so you can choose whether to sync it.
+- Use **Share → Stash** to save individual links. Change the folder on the card if needed. Sharing a playlist opens setup so you can choose whether to sync it.
 - If auto-save is off or your copied text includes a message, **Paste link** can extract and save the address. **Add link** lets you enter a title or pick a folder before saving.
 - Tap a link to open it using your Android preferences. Use **⋯ → Open with…** to pick an available handler, or **Open in browser** to go straight to a browser.
 - Tap **+** beside Folders to make another folder. Saving from inside a folder places the new link there. Use **⋯ → Edit or move** to change the folder later or switch back to automatic sorting.
@@ -103,7 +110,8 @@ Run npm run test:ui for interface checks and npm run screenshots for layout prev
 - OpenClipboard.java checks the clipboard on foreground visits and remembers the last processed item.
 - PlaylistFeed.java and PlaylistJob.java implement the login-free importer. Inbox.java buffers background saves. QuickSave.java, ShareTarget.java, ShareLink.java, Selection.java and SaveTile.java handle Android sharing and shortcuts.
 - src/library.mjs handles parsing, classification, duplicate detection and validation.
-- src/video.mjs identifies video types, languages and styles.
+- src/video.mjs identifies video types, languages and styles. src/site.mjs labels website links.
+- src/quick.mjs shares the sorting rules with the save card in QuickSave.java. QuickOptions.java keeps its folder names.
 - src/ui.jsx and src/styles.css implement the interface.
 - art.mjs generates the folder illustrations and launcher icons locally.
 - build.mjs bundles assets. apk.sh compiles and signs the APK.

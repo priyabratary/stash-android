@@ -23,7 +23,6 @@ import android.window.OnBackInvokedDispatcher;
 import org.json.JSONObject;
 
 import java.io.*;
-import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
@@ -346,6 +345,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void setAutoEnabled(boolean enabled){clipboard.setEnabled(enabled);}
         @JavascriptInterface public String openLink(){return clipboard.read();}
         @JavascriptInterface public void handled(String stamp){clipboard.acknowledge(stamp);}
+        @JavascriptInterface public void quickOptions(String options){QuickOptions.save(MainActivity.this,options);}
         @JavascriptInterface public void requestTile(){runOnUiThread(MainActivity.this::addTile);}
         @JavascriptInterface public String playlistStatus(){return PlaylistJob.status(MainActivity.this);}
         @JavascriptInterface public boolean syncPlaylist(String id){return PlaylistJob.sync(MainActivity.this,id,null);}
@@ -386,23 +386,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void video(String id) {
             if(!id.matches("[a-zA-Z0-9_-]{11}")) return;
             requests.execute(() -> {
-                HttpURLConnection conn=null;
-                JSONObject out=new JSONObject();
-                try {
-                    URL url=new URL("https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D"+id+"&format=json");
-                    conn=(HttpURLConnection)url.openConnection();
-                    conn.setInstanceFollowRedirects(false);
-                    conn.setConnectTimeout(4500);
-                    conn.setReadTimeout(4500);
-                    conn.setUseCaches(false);
-                    if(conn.getResponseCode()==200) try(InputStream body=conn.getInputStream()){
-                        JSONObject response=new JSONObject(string(body,64000));
-                        out.put("title", response.optString("title",""));
-                        out.put("author", response.optString("author_name",""));
-                    }
-                } catch(Exception ignored) {
-                    // Saving always works offline. A later launch can retry.
-                } finally {if(conn!=null) conn.disconnect();}
+                JSONObject out=VideoTitle.fetch(id);
                 eval("window.stashVideo('"+id+"',"+out.toString()+")");
             });
         }

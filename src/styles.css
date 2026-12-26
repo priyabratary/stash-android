@@ -257,3 +257,7 @@ label span{font-size:12px;font-weight:470;color:var(--muted);margin-left:4px}
   .video-types button{gap:4px;font-size:13px}
 }
 @media(max-width:319px){.playlist-action svg,.video-types svg{display:none}}
+
+/* Copy sits beside the options button on every link */
+.row .copy{margin-right:-6px;color:var(--hint)}
+.row .open{padding-right:4px}

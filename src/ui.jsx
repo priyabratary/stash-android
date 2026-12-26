@@ -1,7 +1,8 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Smartphone, Sun, Moon, Tags, Music2, GraduationCap} from 'lucide-react'
+import {Smartphone, Sun, Moon, Tags as TagsIcon, Music2, GraduationCap} from 'lucide-react'
 import {videoInfo,videoGroups,videoLabels,videoMatches,videoSearch,cleanCategories} from './video.mjs'
+import {siteTypes,siteType} from './site.mjs'
 import {Settings, Plus, Search, X, ArrowLeft, ArrowUpDown, Star, Ellipsis, Globe, ClipboardPaste, Copy, Check, Pencil, Trash2, Share2, ChevronDown, Download, Upload, Sparkles, Folder, CheckCircle2, CircleAlert, AppWindow, ArrowUpRight, ListVideo, RefreshCw, ChevronRight, Chrome} from 'lucide-react'
 import {baseFolders, empty, uid, key, hostOf, videoId, extract, autoAddress, nameFor, display, folderId, classify, foldersOf, readBackup, playlistId, mergeInbox} from './library.mjs'
 import {art} from '../build/art.js'
@@ -105,7 +106,7 @@ function Site({url}){
   }
   return <span aria-hidden="true" className={'site tone'+tint} style={{'--site-bg':bg,'--site-fg':fg}}>{graphic}</span>
 }
-function Row({link,folder,onMenu,info,youtube}){
+function Row({link,folder,onMenu,onCopy,info,youtube,type}){
   return <div className="row">
     <button className="open" onClick={()=>openURL(link.url)} title={link.url}>
       <Site url={link.url}/>
@@ -114,9 +115,10 @@ function Row({link,folder,onMenu,info,youtube}){
         {info?<span className="video-meta">
           {(!youtube&&link.manual)&&<span>{folder.name}</span>}
           {videoLabels(info).map((name,i)=><span key={name} className={i===0?'type-'+info.kind:''}>{name}</span>)}
-        </span>:<span className="meta"><span>{hostOf(link.url)}</span><i className={'dot tone'+folder.color}/><span>{folder.name}</span></span>}
+        </span>:<span className="meta"><span>{hostOf(link.url)}</span><i className={'dot tone'+folder.color}/><span>{type||folder.name}</span></span>}
       </span>
     </button>
+    <IconButton className="copy" label={'Copy '+display(link)} onClick={onCopy}><Copy size={19}/></IconButton>
     <IconButton label={'Options for '+display(link)} onClick={onMenu}><Ellipsis size={21}/></IconButton>
   </div>
 }
@@ -230,6 +232,18 @@ function YouTubeIcon(){
   return <svg width="25" height="25" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="5.4" width="30" height="21.2" rx="6.6" fill="#ff0033"/><path d="M13 11.2 21 16 13 20.8Z" fill="#fff"/></svg>
 }
 const videoTags=[['bn','Bengali'],['baul','Baul'],['hi','Hindi'],['rabindra','Rabindra Sangeet'],['folk','Folk']]
+function Tags({label,options,tag,onTag}){
+  if(!options.length)return null
+  return <div className="video-tags" role="group" aria-label={label}>
+    {options.map(([id,name,count])=><button key={id} aria-pressed={tag===id} onClick={()=>onTag(tag===id?'':id)}>
+      {tag===id&&<Check size={15}/>}{name}<span aria-hidden="true">{count}</span>
+    </button>)}
+  </div>
+}
+function SiteFilters({counts,tag,onTag}){
+  const options=Object.entries(siteTypes).filter(([id])=>id!=='other'&&(counts[id]||id===tag)).map(([id,name])=>[id,name,counts[id]||0])
+  return options.length?<section className="video-controls" aria-label="Website filters"><Tags label="Website category" options={options} tag={tag} onTag={onTag}/></section>:null
+}
 function VideoFilters({videos,kind,tag,onKind,onTag,musicOnly}){
   const available=videos.filter(v=>!kind||kind===v.kind)
   const options=videoTags.filter(([id])=>tag===id||available.some(v=>videoMatches(v,id)))
@@ -238,11 +252,7 @@ function VideoFilters({videos,kind,tag,onKind,onTag,musicOnly}){
       {[['','All',null],['music','Music',Music2],['tutorial','Tutorials',GraduationCap]].map(([value,name,Icon])=>
         <button key={name} aria-pressed={value===kind} onClick={()=>onKind(value)}>{Icon&&<Icon size={17}/>}{name}</button>)}
     </div>}
-    {!!options.length&&<div className="video-tags" role="group" aria-label="Language or music style">
-      {options.map(([id,label])=><button key={id} aria-pressed={tag===id} onClick={()=>onTag(tag===id?'':id)}>
-        {tag===id&&<Check size={15}/>}{label}<span aria-hidden="true">{available.filter(v=>videoMatches(v,id)).length}</span>
-      </button>)}
-    </div>}
+    <Tags label="Language or music style" tag={tag} onTag={onTag} options={options.map(([id,name])=>[id,name,available.filter(v=>videoMatches(v,id)).length])}/>
   </section>
 }
 function VideoCategories({link,save}){
@@ -331,7 +341,7 @@ function AutoSwitch({auto,toggle}){
 }
 function ChromePanel({auto,toggle}) {
   return <div className="chrome-panel">
-    <div className="tip"><Share2 size={20}/><div><strong>Stay in Chrome</strong><p>Choose <b>Share → Stash</b>. A short confirmation appears and closes automatically. No need to open the library.</p></div></div>
+    <div className="tip"><Share2 size={20}/><div><strong>Stay in Chrome</strong><p>Choose <b>Share → Stash</b>. A small card shows the folder. Tap another one to move the link, or keep browsing.</p></div></div>
     <AutoSwitch auto={auto} toggle={toggle}/>
     <div className="footnote"><strong>Copy a link and open Stash</strong>
       <p>{!auto&&'Turn on auto-save above. '}Tap Chrome’s address bar, tap <b>Copy</b>, then open <b>Stash</b>. Tap <b>Undo</b> if you change your mind.</p>
@@ -339,7 +349,7 @@ function ChromePanel({auto,toggle}) {
     <h3>Save from Quick Settings</h3>
     <ol className="steps">
       <li>Add the optional Quick Settings tile below.</li>
-      <li>Copy the address, swipe down and tap <b>Save to Stash</b>.</li>
+      <li>Copy the address, swipe down and tap <b>Save to Stash</b>. Pick a folder on the card if you want a different one.</li>
     </ol>
     <button className="primary wide" onClick={()=>phone.requestTile()}><Plus size={20}/>Add Quick Settings tile</button>
     <p className="small-print">For one swipe, open Quick Settings, tap Edit and move Save to Stash to the first row. You can also add it there manually.</p>
@@ -473,7 +483,7 @@ function App() {
       title:shared?'':record.title||'',
       hint:shared?record.title:record.hint||(old?.url===record.url?old.hint:'')||'',
       manual:record.manual||'',
-      ...(old?.url!==record.url?{fetched:'',author:'',categories:undefined}:{})
+      ...(old?.url!==record.url?{fetched:'',author:'',categories:undefined,site:undefined}:{})
     }
     if(!change({links:old?db.links.map(l=>l.id===old.id?item:l):[item,...db.links]})) return
     close()
@@ -579,11 +589,16 @@ function App() {
   })
   useEffect(()=>{receiveInbox();window.stashReceive();receiveAuto()},[])
   useEffect(()=>{lookupTitles(data)},[data])
+  // The save popup opens without the library, so give it the folder names and lookup choice.
+  useEffect(()=>{
+    if(data)phone?.quickOptions?.(JSON.stringify({folders:foldersOf(data).map(({id,name})=>({id,name})),lookup:data.lookup}))
+  },[data?.folders,data?.lookup])
   if(!data) return <main className="none"><CircleAlert/><strong>Library unavailable</strong><p>Your saved file could not be opened. Close Stash and try again. Your file has been left in place.</p></main>
   const folders=foldersOf(data)
   const inside=folders.find(f=>f.id===folder)
   const names=Object.fromEntries(folders.map(f=>[f.id,f]))
-  const counts={}
+  const counts={}, siteCounts={}
+  const web=folder==='web'
   const needle=query.trim().toLowerCase()
   const available=[]
   const filtered=data.links.filter(l=>{
@@ -592,10 +607,14 @@ function App() {
     counts[id]=(counts[id]||0)+1
     if(youtube?!info:folder&&id!==folder)return false
     if(info)available.push(info)
-    if((kind&&info?.kind!==kind)||(tag&&(!info||!videoMatches(info,tag))))return false
+    const type=id==='web'?siteType(l):''
+    if(web){
+      siteCounts[type]=(siteCounts[type]||0)+1
+      if(tag&&type!==tag)return false
+    }else if((kind&&info?.kind!==kind)||(tag&&(!info||!videoMatches(info,tag))))return false
     if(starred&&!l.star)return false
     if(!needle)return true
-    const index=[l.url,display(l),l.author,names[id]?.name,info?videoSearch(info):''].join(' ').toLowerCase().normalize('NFC')
+    const index=[l.url,display(l),l.author,names[id]?.name,info?videoSearch(info):'',type&&type!=='other'?siteTypes[type]:''].join(' ').toLowerCase().normalize('NFC')
     return needle.normalize('NFC').split(/\s+/).every(term=>index.includes(term))
   }).sort((a,b)=>data.sort==='recent'?b.time-a.time:data.sort==='oldest'?a.time-b.time:display(a).localeCompare(display(b)))
   const link=data.links.find(l=>l.id===popup?.id)
@@ -635,6 +654,7 @@ function App() {
       </section>}
       {youtube&&source.error&&<button className="sync-error" onClick={setupPlaylist}><CircleAlert size={17}/>Playlist sync failed. Tap to review.</button>}
       {(youtube||folder==='music')&&(available.length>0||tag||kind)&&<VideoFilters videos={available} kind={kind} tag={tag} onKind={v=>{setKind(v);setTag('')}} onTag={setTag} musicOnly={!youtube}/>}
+      {web&&<SiteFilters counts={siteCounts} tag={tag} onTag={setTag}/>}
       <section className="list">
         <div className="titlebar">
           <div className="tabs">
@@ -643,12 +663,12 @@ function App() {
           </div>
           <IconButton label="Sort links" onClick={()=>dialog('sort')}><ArrowUpDown size={19}/></IconButton>
         </div>
-        {filtered.length?filtered.map(l=><Row key={l.id} link={l} folder={names[folderId(l,videoMap.get(l.id))]} info={videoMap.get(l.id)} youtube={youtube} onMenu={()=>dialog('menu',{id:l.id})}/>):
+        {filtered.length?filtered.map(l=><Row key={l.id} link={l} folder={names[folderId(l,videoMap.get(l.id))]} info={videoMap.get(l.id)} youtube={youtube} type={web&&siteType(l)!=='other'?siteTypes[siteType(l)]:''} onCopy={()=>copyURL(l.url)} onMenu={()=>dialog('menu',{id:l.id})}/>):
           youtube&&!available.length&&!needle?<div className="none video-empty">
             <YouTubeIcon/><strong>{source.busy?'Checking your playlist…':'Save your first video'}</strong>
             <p>Share a video to Stash or link a YouTube playlist once. Stash sorts songs and tutorials automatically.</p>
             {phone&&<button className="plain" onClick={setupPlaylist}>{source.id?'Manage playlist':'Set up playlist sync'}</button>}
-          </div>:kind||tag?<div className="none"><Search/><strong>No matching videos</strong><button className="plain" onClick={()=>go(folder)}>Clear filters</button></div>:
+          </div>:kind||tag?<div className="none"><Search/><strong>{web?'No matching links':'No matching videos'}</strong><button className="plain" onClick={()=>go(folder)}>Clear filters</button></div>:
           <Nothing setup={()=>dialog('chrome')} auto={auto} folder={inside} starred={starred} search={needle}/>}
       </section>
     </main>
@@ -660,6 +680,10 @@ function App() {
     {mode==='categories'&&link&&<Sheet title="Video categories" close={close}><VideoCategories link={link} save={categories=>{
       if(update(link.id,{categories})){close();notify('Categories updated')}
     }}/></Sheet>}
+    {mode==='site'&&link&&<Sheet title="Website category" close={close}>
+      {[['','Auto · '+siteTypes[siteType({...link,site:''})]],...Object.entries(siteTypes)].map(([id,name])=>
+        <Action key={id} icon={id?Globe:Sparkles} active={id===(link.site||'')} onClick={()=>{if(update(link.id,{site:id||undefined})){close();notify('Category updated')}}}>{name}</Action>)}
+    </Sheet>}
     {mode==='folder'&&<Sheet title={custom?'Edit folder':'New folder'} close={close}>
       <FolderForm folder={custom?inside:null} folders={folders} save={manage} remove={()=>dialog('removeFolder')}/>
     </Sheet>}
@@ -671,7 +695,8 @@ function App() {
       <div className="detail"><Site url={link.url}/><div><strong>{display(link)}</strong><p>{link.url}</p></div></div>
       <Action icon={Star} onClick={()=>{change({links:data.links.map(l=>l.id===link.id?{...l,star:!l.star}:l)});close();notify(link.star?'Removed from starred':'Added to starred')}}>{link.star?'Unstar link':'Star link'}</Action>
       <Action icon={Pencil} onClick={()=>dialog('edit',{id:link.id})}>Edit or move</Action>
-      {videoMap.has(link.id)&&<Action icon={Tags} onClick={()=>dialog('categories',{id:link.id})}>Video categories</Action>}
+      {videoMap.has(link.id)&&<Action icon={TagsIcon} onClick={()=>dialog('categories',{id:link.id})}>Video categories</Action>}
+      {!videoMap.has(link.id)&&folderId(link)==='web'&&<Action icon={TagsIcon} onClick={()=>dialog('site',{id:link.id})}>Website category</Action>}
       <Action icon={Globe} onClick={()=>{close();openURL(link.url,true)}}>Open in browser</Action>
       {phone&&<Action icon={AppWindow} onClick={()=>{close();phone.choose(link.url)}}>Open with…</Action>}
       <Action icon={Copy} onClick={()=>copyURL(link.url)}>Copy link</Action>
@@ -703,7 +728,7 @@ function App() {
         <Action icon={Chrome} end={<ChevronRight size={18}/>} onClick={()=>dialog('chrome')}>Save from Chrome</Action>
         <Action icon={YouTubeIcon} end={<ChevronRight size={18}/>} onClick={setupPlaylist}>YouTube playlist sync</Action>
       </div>}
-      <div className="tip"><Share2 size={20}/><div><strong>Save without switching apps</strong><p>Choose Share → Stash in Chrome or YouTube. A short confirmation closes automatically. Tap a saved link to reopen it.</p></div></div>
+      <div className="tip"><Share2 size={20}/><div><strong>Save without switching apps</strong><p>Choose Share → Stash in Chrome or YouTube. Change the folder on the small card, or let it close. Tap a saved link to reopen it.</p></div></div>
       {phone&&<><button className="action lookup" role="switch" aria-checked={data.lookup} onClick={()=>{attempted.current.clear();change({lookup:!data.lookup})}}><Sparkles size={21}/><span>YouTube titles</span><i className="switch"/></button>
       <p className="help">Look up titles and channels to sort songs and tutorials. Only the video ID is sent for this lookup. Change a guess under ⋯ → Video categories.</p></>}
       <Action icon={Download} onClick={backup}>Export backup</Action>

@@ -158,3 +158,57 @@ test('playlist enrichment updates earlier saves while respecting user categories
   assert.deepEqual(videoInfo(restored),{kind:'tutorial',style:'other',language:'hi'})
   assert.equal(folderId(restored),'fx')
 })
+
+import {siteType} from '../src/site.mjs'
+import {sort as quickSort} from '../src/quick.mjs'
+test('everyday phrases on web pages do not land in Music, Effects or AI',()=>{
+  for(const [url,title] of [
+    ['https://shop.example/order-track?id=1','Track your package'],['https://jobs.example/cover-letter','How to write a cover letter'],
+    ['https://health.example/side-effects-of-ibuprofen','Side effects of ibuprofen'],['https://wiki.example/Claude_Monet','Claude Monet'],
+    ['https://shop.example/headphone-audio','Audio headphones'],['https://homes.example/1200-sq-ft','1200 sq ft plot'],
+    ['https://food.example/cake-mix','Best cake mix'],['https://stars.example/gemini','Gemini horoscope today'],
+    ['https://science.example/greenhouse-effect','The greenhouse effect explained']
+  ])assert.equal(classify(url,title),'web',title)
+  for(const [title,folder] of [['CSS hover effect button','fx'],['Glow effects pack','fx'],['Claude tips','ai'],['Gemini prompts','ai'],['Tumi Robe Nirobe lyrics','music']])
+    assert.equal(classify('https://blog.example/post',title),folder,title)
+  assert.equal(classify('https://www.kimi.com/'),'ai')
+  assert.equal(classify(short,'10 side effects of coffee'),'web')
+  assert.equal(classify(short,'Glitch effect in Premiere Pro'),'fx')
+})
+test('website categories use the site first, then the title, and respect a manual choice',()=>{
+  for(const [url,hint,type] of [
+    ['https://www.amazon.in/dp/B0','', 'shop'],['https://www.amazon.co.uk/dp/B0','', 'shop'],['https://amzn.in/d/abc','', 'shop'],
+    ['https://notamazon.in/','', 'other'],['https://fonts.google.com/','', 'design'],['https://news.google.com/','', 'news'],
+    ['https://www.google.com/','', 'other'],['https://github.com/a/b','', 'code'],['https://bn.wikipedia.org/wiki/x','', 'learn'],
+    ['https://x.com/a','', 'social'],['https://netflix.com/','', 'video'],[short,'', 'video'],
+    ['https://unknown.example/post','React API documentation','code'],['https://unknown.example/a','আজকের খবর','news'],['https://unknown.example/','', 'other']
+  ])assert.equal(siteType({url,hint}),type,url+' '+hint)
+  const link={id:'abcd1',time:1,url:'https://github.com/a/b',site:'design'}
+  assert.equal(siteType(link),'design')
+  assert.equal(siteType({...link,site:'toString'}),'code')
+  const stored=links=>readBackup(JSON.stringify({...empty(),links})).links[0]
+  assert.equal(stored([link]).site,'design')
+  assert.equal('site' in stored([{...link,site:'bad'}]),false)
+})
+test('a folder chosen on the save popup applies to new, repeated and already saved links',()=>{
+  const db=empty()
+  db.folders.push({id:'custom1',name:'Later',color:4})
+  db.links=[{id:'saved',time:1,url:'https://example.org/a',manual:'',title:'Mine',star:true}]
+  const next=mergeInbox(db,[
+    {url:short,time:5,folder:'custom1',title:'Baul song',author:'Studio'},
+    {url:'https://example.org/a',time:6,folder:'ai'},
+    {url:'https://example.org/b',time:7,folder:'missing'},
+    {url:'https://example.org/c',time:8},
+    {url:'https://example.org/c?utm_source=x',time:9,folder:'fx'}
+  ])
+  assert.deepEqual(next.links.map(folderId),['custom1','web','fx','ai'])
+  assert.equal(next.links[0].fetched,'Baul song')
+  assert.deepEqual({title:next.links[3].title,star:next.links[3].star,id:next.links[3].id},{title:'Mine',star:true,id:'saved'})
+  assert.equal(mergeInbox(next,[{url:'https://example.org/a',time:9,folder:'ai'}]),next)
+})
+test('the save popup suggests the same folder as the library',()=>{
+  assert.deepEqual(quickSort({url:'https://chatgpt.com/'}),{folder:'ai',title:'ChatGPT',video:''})
+  assert.deepEqual(quickSort({url:short,hint:'Watch "Kesariya" on YouTube'}),{folder:'web',title:'Kesariya',video:'jNQXAC9IVRw'})
+  assert.deepEqual(quickSort({url:short,hint:'Kesariya',title:'Kesariya',author:'Sony Music India'}),{folder:'music',title:'Kesariya',video:'jNQXAC9IVRw'})
+  assert.equal(quickSort({url:'nope'}),null)
+})

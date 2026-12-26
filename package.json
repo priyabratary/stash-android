@@ -1,12 +1,12 @@
 {
   "name": "stash-android",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Save and organize shared links on Android",
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test tests/library.test.mjs",
     "android": "bash apk.sh",
-    "test:ui": "node build.mjs && node tests/ui.mjs && node tests/videos.mjs",
+    "test:ui": "node build.mjs && node tests/ui.mjs && node tests/videos.mjs && node tests/quick.mjs",
     "screenshots": "node build.mjs && node tests/preview.mjs"
   },
   "dependencies": {

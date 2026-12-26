@@ -1,4 +1,4 @@
-<manifest package="app.stash.links" android:versionCode="4" android:versionName="1.3" xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest package="app.stash.links" android:versionCode="5" android:versionName="1.4" xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -24,9 +24,11 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE"/>
             </intent-filter>
         </service>
-        <activity android:name=".QuickSave" android:theme="@style/QuickTheme" android:exported="false"
+        <activity android:name=".QuickSave" android:theme="@style/QuickTheme"
+            android:configChanges="keyboardHidden|keyboard|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="false"
             android:excludeFromRecents="true" android:taskAffinity="app.stash.links.clip" android:noHistory="true"/>
-        <activity android:name=".Selection" android:theme="@style/QuickTheme" android:exported="true"
+        <activity android:name=".Selection" android:theme="@style/QuickTheme"
+            android:configChanges="keyboardHidden|keyboard|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="true"
             android:label="Save to Stash" android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT"/>
@@ -34,7 +36,8 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
-        <activity android:name=".ShareTarget" android:theme="@style/QuickTheme" android:exported="true"
+        <activity android:name=".ShareTarget" android:theme="@style/QuickTheme"
+            android:configChanges="keyboardHidden|keyboard|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:exported="true"
             android:label="Stash" android:excludeFromRecents="true" android:noHistory="true"
             android:taskAffinity="app.stash.links.share">
             <intent-filter android:label="Save to Stash">
