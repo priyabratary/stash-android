@@ -1,0 +1,22 @@
+{
+  "name": "stash-android",
+  "version": "1.2.0",
+  "description": "Save and organize shared links on Android",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/library.test.mjs",
+    "android": "bash apk.sh",
+    "test:ui": "node build.mjs && node tests/ui.mjs",
+    "screenshots": "node build.mjs && node tests/preview.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "esbuild": "^0.27.3",
+    "lucide-react": "^0.544.0",
+    "playwright-core": "^1.61.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "sharp": "^0.34.5"
+  },
+  "private": true
+}

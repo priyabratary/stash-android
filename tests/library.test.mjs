@@ -1,0 +1,104 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {empty,extract,autoAddress,key,videoId,classify,display,folderId,readBackup} from '../src/library.mjs'
+const short='https://youtu.be/jNQXAC9IVRw?si=abc'
+const video='https://www.youtube.com/watch?v=jNQXAC9IVRw'
+test('auto-save accepts a single Chrome URL, preserving query parameters and fragments',()=>{
+  assert.equal(autoAddress('  HTTPS://EXAMPLE.org/a?item=2&cat=3#notes\n'),'https://example.org/a?item=2&cat=3#notes')
+  assert.equal(autoAddress(short),short)
+  assert.equal(autoAddress('http://example.com'),'http://example.com/')
+  assert.equal(classify(autoAddress('https://chatgpt.com/')),'ai')
+  assert.equal(classify(autoAddress('https://gsap.com/docs/')),'fx')
+})
+test('auto-save ignores ordinary text, mixed content, non-web URLs and common sensitive links',()=>{
+  for(const s of [null,'','note','example.com','look at https://example.com',short+' '+video,
+      'ftp://example.com','https:///example.com','https://example.org/a"b','https://user:pass@example.com/',
+      'https://example.org/?access_token=secret','https://example.org/#id_token=abc',
+      'https://example.org/callback?code=123','https://example.org/reset-password/abc',
+      'https://example.org/?%74oken=abc', 'https://example.org/'+'a'.repeat(12000)]){
+    assert.equal(autoAddress(s),null)
+  }
+})
+test('extract links from shares, ordinary web addresses, or a title with a link',()=>{
+  assert.deepEqual(extract('Figma Community https://www.figma.com/community'),{title:'Figma Community',url:'https://www.figma.com/community'})
+  assert.equal(extract('open.spotify.com/track/35')?.url,'https://open.spotify.com/track/35')
+  assert.equal(extract('Check this out: (https://example.org/a?x=2#one).').url,'https://example.org/a?x=2#one')
+  assert.equal(extract('https://example.com/a_(foo)').url,'https://example.com/a_(foo)')
+  assert.equal(extract('https://example.com/','My first link').title,'My first link')
+  assert.equal(extract('https://example.com/a?q=AI%20tools&x=1#top').url,'https://example.com/a?q=AI%20tools&x=1#top')
+})
+test('invalid input never becomes a local or executable destination',()=>{
+  for(const raw of ['','javascript:alert(1)','file:///invalid','data:text/html,x','bad input','ftp://example.com','https://foo@example.com','https://example.com\\bad',null]) assert.equal(extract(raw),null)
+})
+test('deduplicate YouTube shares and preserve intentional time offsets, fragments, query data',()=>{
+  assert.equal(key(short),key(video+'&feature=shared'))
+  assert.equal(key(short),key('https://youtube.com/shorts/jNQXAC9IVRw'))
+  assert.notEqual(key(short),key(video+'&t=180'))
+  assert.equal(key('https://example.com/?utm_source=demo&a=2'),key('https://example.com/?a=2'))
+  assert.notEqual(key('https://example.com/#page'),key('https://example.com/'))
+  assert.equal(videoId(short),'jNQXAC9IVRw')
+  assert.equal(videoId('https://notyoutube.com/watch?v=jNQXAC9IVRw'),'')
+})
+test('title-aware classification, including offline YouTube fallback',()=>{
+  for(const [url,title,expected] of [
+    [short,'','music'],[short,'Me at the zoo','web'],[short,'Learn ChatGPT','ai'],
+    [video,'June Sun (Official Music Video)','music'],[video,'Motion graphics tutorial','fx'],
+    ['https://music.youtube.com/','', 'music'],['https://open.spotify.com/track/abc','', 'music'],
+    ['https://soundcloud.com/user','', 'music'],['https://chatgpt.com/','', 'ai'],
+    ['https://gemini.google.com/','', 'ai'],['https://product.ai/','', 'ai'],
+    ['https://github.com/user/ai-tools','', 'ai'],['https://lottiefiles.com/','', 'fx'],
+    ['https://example.org/css/hover-effects/','', 'fx'],['https://example.org/songs/abc','', 'music'],
+    ['https://www.figma.com/','', 'web'],['https://youtube.com/','', 'web'],
+    ['https://example.com/?tag=effects','', 'web']
+  ]) assert.equal(classify(url,title),expected,url+' '+title)
+  assert.equal(classify(short,'Moonlight','Artist - Topic'),'music')
+})
+test('user choices take priority when metadata arrives later',()=>{
+  const link={url:short,title:'My favorite',hint:'Video',fetched:'AI tools',manual:'fx'}
+  assert.equal(folderId(link),'fx')
+  assert.equal(display(link),'My favorite')
+  assert.equal(display({...link,title:''}),'AI tools')
+  assert.equal(folderId({...link,title:'',manual:''}),'ai')
+})
+test('backups retain custom folders and settings, malformed records do not replace the library',()=>{
+  const db=empty()
+  db.folders.push({id:'custom1',name:'Resources',color:4})
+  db.links.push({id:'test1',title:'Music',url:short,time:10,manual:'custom1',star:true,author:'',hint:'',fetched:''})
+  db.lookup=false
+  const restore=obj=>readBackup(JSON.stringify(obj))
+  assert.deepEqual(restore(db),db)
+  for(const invalid of [{...db,version:0},{...db,folders:[]},{...db,links:[...db.links,...db.links]},{...db,links:[{id:'abcde',time:1}]},{...db,links:[{id:'abcde',time:1,url:'file:///index.html'}]}]) assert.throws(()=>restore(invalid))
+})
+
+import {playlistId,mergeInbox} from '../src/library.mjs'
+test('no-account playlist input accepts playlist links and rejects private or unrelated addresses',()=>{
+ const id='PL123456789abcde'
+ for(const raw of ['https://www.youtube.com/playlist?list='+id+'&si=abc','music.youtube.com/playlist?list='+id,'https://youtu.be/test?list='+id])assert.equal(playlistId(raw),id)
+ for(const raw of ['https://youtube.com/playlist?list=LL','https://youtube.com/playlist?list=WL','https://example.org/?list='+id,'https://youtube.com/playlist?list=PL4','https://youtube.com/watch?v=foo',''])assert.equal(playlistId(raw),'')
+})
+test('batch import preserves a manual bookmark, filters duplicates and sorts new playlist and Chrome links',()=>{
+ let db=empty()
+ db.links=[{id:'saved',time:1,title:'My title',manual:'ai',star:true,url:short}]
+ const incoming=[
+   {video:'jNQXAC9IVRw',time:2,url:video,title:'New name'},
+   {video:'abcdefghijkl'.slice(0,11),time:3,url:'https://www.youtube.com/watch?v=abcdefghijk',title:'Acoustic session',author:'Some band'},
+   {url:'https://lottiefiles.com',time:5},
+   {url:'https://lottiefiles.com/?utm_source=test',time:6},
+   {url:'https://example.org/article',time:7},
+   {url:'file:///file',time:8}
+ ]
+ const result=mergeInbox(db,incoming)
+ assert.equal(result.links.length,4)
+ assert.deepEqual(result.links.map(folderId),['music','fx','web','ai'])
+ assert.equal(result.links[3],db.links[0])
+ assert.equal(mergeInbox(result,incoming),result)
+ const backup=readBackup(JSON.stringify(result))
+ assert.equal(backup.links[0].fetched,'Acoustic session')
+ assert.equal(backup.links[3].title,'My title')
+ assert.equal(backup.links[3].star,true)
+})
+test('ordinary titles with dashes or emoji stay out of Music',()=>{
+ assert.equal(classify(short,'Science – The Future of Space'),'web')
+ assert.equal(classify(short,'The World 🍔'),'web')
+ assert.equal(classify(short,'Night sky 🎵'),'music')
+})
